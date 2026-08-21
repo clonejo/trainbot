@@ -50,16 +50,19 @@ impl AutoStitcher {
         let fw = prev.width();
         let fh = prev.height();
 
+        // TODO: display this crop in confighelper
         // Centered crop from prev: width=3*maxDx, height=fh/2+1.
         let w_sub = max_dx * 3;
         let h_sub = (fh as f64 * 0.5 + 1.0) as u32;
         let x_sub = (fw - w_sub) / 2;
         let y_sub = (fh - h_sub) / 2;
+        // TODO: avoid copy?
         let sub = image::imageops::crop_imm(prev, x_sub, y_sub, w_sub, h_sub).to_image();
 
         // Centered strip from curr: width=maxDx, same height.
         let w_slice = max_dx;
         let x_slice = (fw - w_slice) / 2;
+        // TODO: avoid copy?
         let slice = image::imageops::crop_imm(curr, x_slice, y_sub, w_slice, h_sub).to_image();
 
         // The expected search result when there is no motion.
