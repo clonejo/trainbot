@@ -54,7 +54,6 @@ fn test_masked_stitch() -> Result<()> {
 }
 
 /// Compare a freshly generated image against a stored snapshot.
-/// Set UPDATE_SNAPSHOTS=1 to (re)generate the reference instead of asserting.
 fn assert_image_snapshot(reference_path: &Utf8Path, generated: &image::RgbaImage) -> Result<()> {
     let generated_path = reference_path.with_extension("generated.png");
     imutil::save(
