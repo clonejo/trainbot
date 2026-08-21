@@ -1,7 +1,5 @@
-use anyhow::{Context as _, Result};
-use camino::Utf8Path;
-use image::DynamicImage;
-use testdata::{assert_ffmpeg_available, testdata_path};
+use anyhow::Result;
+use testdata::{assert_ffmpeg_available, assert_image_snapshot, testdata_path};
 use trainbot_core::{AutoStitcher, Config, FitMethod};
 
 use vid::{FileSrc, FrameSource};
@@ -50,36 +48,5 @@ fn test_masked_stitch() -> Result<()> {
 
     assert_image_snapshot(&reference_path, &train.image)?;
 
-    Ok(())
-}
-
-/// Compare a freshly generated image against a stored snapshot.
-fn assert_image_snapshot(reference_path: &Utf8Path, generated: &image::RgbaImage) -> Result<()> {
-    let generated_path = reference_path.with_extension("generated.png");
-    imutil::save(
-        &generated_path,
-        &DynamicImage::ImageRgba8(generated.clone()),
-    )
-    .with_context(|| format!("save png {generated_path}"))?;
-
-    let reference = image::open(reference_path)
-        .with_context(|| format!("opening snapshot at {reference_path}"))?
-        .into_rgba8();
-
-    let result = image_compare::rgba_hybrid_compare(&reference, generated)
-        .expect("images had different dimensions");
-
-    const THRESHOLD: f64 = 0.98; // tune per test; 1.0 == identical
-
-    if result.score < THRESHOLD {
-        // Dump a diff image so you can see what changed.
-        let diff_path = reference_path.with_extension("diff.png");
-        result.image.to_color_map().save(&diff_path).ok();
-        panic!(
-            "image '{}' diverged: score {:.4} < {THRESHOLD} (diff at {diff_path})",
-            reference_path.file_name().unwrap(),
-            result.score
-        );
-    }
     Ok(())
 }

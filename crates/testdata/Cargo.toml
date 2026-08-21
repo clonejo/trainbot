@@ -4,4 +4,11 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+vid = { path = "../vid" }
+imutil = { path = "../imutil" }
+
+anyhow = { workspace = true }
 camino = { workspace = true }
+image = { workspace = true }
+
+image-compare = "0.5.0"

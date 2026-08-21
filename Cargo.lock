@@ -590,7 +590,7 @@ dependencies = [
  "libc",
  "option-ext",
  "redox_users",
- "windows-sys 0.59.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -2439,7 +2439,12 @@ dependencies = [
 name = "testdata"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "camino",
+ "image 0.25.10",
+ "image-compare",
+ "imutil",
+ "vid",
 ]
 
 [[package]]
@@ -2673,7 +2678,6 @@ dependencies = [
  "clap",
  "duct",
  "image 0.25.10",
- "image-compare",
  "imutil",
  "metrics",
  "metrics-exporter-prometheus",

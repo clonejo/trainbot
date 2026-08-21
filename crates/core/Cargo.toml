@@ -36,4 +36,3 @@ imutil = { path = "../imutil" }
 testdata = { path = "../testdata" }
 
 anyhow = { workspace = true }
-image-compare = "0.5.0"
