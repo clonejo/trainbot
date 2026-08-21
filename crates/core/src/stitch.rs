@@ -6,14 +6,79 @@ use crate::metrics::record_fit_and_stitch_result;
 use crate::video::{self, create_video};
 use crate::{Config, Sequence, Train};
 
-#[derive(Debug, Error)]
-pub enum StitchError {
-    #[error("sequence too short to stitch")]
-    TooShort,
-    #[error("dx elements do not have consistent sign")]
-    InconsistentSign,
-    #[error("would allocate too much memory: {size}B > {max_size}B")]
-    TooLarge { size: u32, max_size: u32 },
+/// Fit the constant-acceleration model, validate, stitch frames, and create video clip.
+///
+/// Modifies `seq` in-place (strips trailing zero-dx entries).
+/// Returns `Err` with a descriptive message if the sequence is rejected.
+pub(crate) fn fit_and_stitch(
+    mut seq: Sequence,
+    config: &Config,
+    method: FitMethod,
+) -> Result<Train, FitAndStitchError> {
+    // Strip trailing zero-dx frames (mirrors Go's `fitAndStitch`).
+    while !seq.dx.is_empty() && *seq.dx.last().unwrap() == 0 {
+        seq.dx.pop();
+        seq.ts.pop();
+        seq.images.pop();
+    }
+    // max_px_per_frame(1) = max pixels/frame at 1 fps = max speed in px/s.
+    let max_speed_px_s = config.max_px_per_frame(1.0) as f64;
+    let FitDx { dx_fit, ds, v0, a } =
+        fit_dx(&seq, max_speed_px_s, method).map_err(|fit_dx_error| {
+            record_fit_and_stitch_result("unable_to_fit");
+            let video_data = match fit_dx_error {
+                FitDxError::TooShort { .. } => None,
+                _ => create_video(&seq, config.video_encoder).ok(),
+            };
+            FitAndStitchError::UnableToFit {
+                fit_dx_error,
+                video_data,
+            }
+        })?;
+
+    if ds < config.min_length_px() {
+        record_fit_and_stitch_result("too_short");
+        return Err(FitAndStitchError::TooShort {
+            actual: ds,
+            min: config.min_length_px(),
+        });
+    }
+
+    // Evaluate speed at the midpoint.
+    // Go uses ts[0] (first recorded frame) as the time base, not startTS.
+    // Because v0/a are fitted with t=0 at startTS, this introduces a ~1 frame
+    // bias in the speed estimate.  Preserved intentionally for parity with Go.
+    let t_mid = seq.ts[seq.ts.len() / 2]
+        .duration_since(seq.ts[0])
+        .as_secs_f64();
+    let speed = v0 + a * t_mid;
+
+    if speed.abs() < config.min_speed_px_ps() {
+        record_fit_and_stitch_result("too_slow");
+        return Err(FitAndStitchError::TooSlow {
+            actual: speed.abs(),
+            min: config.min_speed_px_ps(),
+        });
+    }
+
+    let img = stitch(&seq.images, &dx_fit, config.mask.as_ref()).map_err(|e| {
+        record_fit_and_stitch_result("unable_to_assemble_image");
+        FitAndStitchError::from(e)
+    })?;
+    let video_data = create_video(&seq, config.video_encoder)?;
+    record_fit_and_stitch_result("success");
+
+    Ok(Train {
+        start_ts: seq.start_wall.expect("sequence.start_wall None"),
+        n_frames: seq.images.len(),
+        length_px: ds,
+        // Negate: leftward motion produces positive dx, but SpeedPxS > 0 means right.
+        speed_px_s: -speed,
+        accel_px_s2: -a,
+        conf: config.clone(),
+        image: img,
+        video_data,
+    })
 }
 
 #[derive(Debug, Error)]
@@ -31,6 +96,15 @@ pub enum FitAndStitchError {
     UnableToAssembleImage(#[from] StitchError),
     #[error("Could not generate video: {0}")]
     Video(#[from] video::VideoError),
+}
+#[derive(Debug, Error)]
+pub enum StitchError {
+    #[error("sequence too short to stitch")]
+    TooShort,
+    #[error("dx elements do not have consistent sign")]
+    InconsistentSign,
+    #[error("would allocate too much memory: {size}B > {max_size}B")]
+    TooLarge { size: u32, max_size: u32 },
 }
 
 /// Composite `frames` into a panoramic RGBA image using the integer offsets `dx`.
@@ -130,79 +204,4 @@ fn composite(dst: &mut RgbaImage, frame: &RgbaImage, mask: Option<&RgbaImage>, x
             }
         }
     }
-}
-
-/// Fit the constant-acceleration model, validate, stitch frames, and create video clip.
-///
-/// Modifies `seq` in-place (strips trailing zero-dx entries).
-/// Returns `Err` with a descriptive message if the sequence is rejected.
-pub(crate) fn fit_and_stitch(
-    mut seq: Sequence,
-    config: &Config,
-    method: FitMethod,
-) -> Result<Train, FitAndStitchError> {
-    // Strip trailing zero-dx frames (mirrors Go's `fitAndStitch`).
-    while !seq.dx.is_empty() && *seq.dx.last().unwrap() == 0 {
-        seq.dx.pop();
-        seq.ts.pop();
-        seq.images.pop();
-    }
-    // max_px_per_frame(1) = max pixels/frame at 1 fps = max speed in px/s.
-    let max_speed_px_s = config.max_px_per_frame(1.0) as f64;
-    let FitDx { dx_fit, ds, v0, a } =
-        fit_dx(&seq, max_speed_px_s, method).map_err(|fit_dx_error| {
-            record_fit_and_stitch_result("unable_to_fit");
-            let video_data = match fit_dx_error {
-                FitDxError::TooShort { .. } => None,
-                _ => create_video(&seq, config.video_encoder).ok(),
-            };
-            FitAndStitchError::UnableToFit {
-                fit_dx_error,
-                video_data,
-            }
-        })?;
-
-    if ds < config.min_length_px() {
-        record_fit_and_stitch_result("too_short");
-        return Err(FitAndStitchError::TooShort {
-            actual: ds,
-            min: config.min_length_px(),
-        });
-    }
-
-    // Evaluate speed at the midpoint.
-    // Go uses ts[0] (first recorded frame) as the time base, not startTS.
-    // Because v0/a are fitted with t=0 at startTS, this introduces a ~1 frame
-    // bias in the speed estimate.  Preserved intentionally for parity with Go.
-    let t_mid = seq.ts[seq.ts.len() / 2]
-        .duration_since(seq.ts[0])
-        .as_secs_f64();
-    let speed = v0 + a * t_mid;
-
-    if speed.abs() < config.min_speed_px_ps() {
-        record_fit_and_stitch_result("too_slow");
-        return Err(FitAndStitchError::TooSlow {
-            actual: speed.abs(),
-            min: config.min_speed_px_ps(),
-        });
-    }
-
-    let img = stitch(&seq.images, &dx_fit, config.mask.as_ref()).map_err(|e| {
-        record_fit_and_stitch_result("unable_to_assemble_image");
-        FitAndStitchError::from(e)
-    })?;
-    let video_data = create_video(&seq, config.video_encoder)?;
-    record_fit_and_stitch_result("success");
-
-    Ok(Train {
-        start_ts: seq.start_wall.expect("sequence.start_wall None"),
-        n_frames: seq.images.len(),
-        length_px: ds,
-        // Negate: leftward motion produces positive dx, but SpeedPxS > 0 means right.
-        speed_px_s: -speed,
-        accel_px_s2: -a,
-        conf: config.clone(),
-        image: img,
-        video_data,
-    })
 }
