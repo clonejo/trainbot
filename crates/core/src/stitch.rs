@@ -12,8 +12,8 @@ pub enum StitchError {
     TooShort,
     #[error("dx elements do not have consistent sign")]
     InconsistentSign,
-    #[error("would allocate too much memory: {width}x{height}")]
-    TooLarge { width: u32, height: u32 },
+    #[error("would allocate too much memory: {size}B > {max_size}B")]
+    TooLarge { size: u32, max_size: u32 },
 }
 
 #[derive(Debug, Error)]
@@ -64,11 +64,12 @@ pub(crate) fn stitch(
     let img_w = w.unsigned_abs();
     let img_h = fh as u32;
 
-    const MAX_MEMORY_BYTES: usize = 1024 * 1024 * 100;
-    if (img_w as usize) * (img_h as usize) * 4 > MAX_MEMORY_BYTES {
+    const MAX_MEMORY_BYTES: u32 = 1024 * 1024 * 100;
+    let size = img_w * img_h * 4;
+    if size > MAX_MEMORY_BYTES {
         return Err(StitchError::TooLarge {
-            width: img_w,
-            height: img_h,
+            size,
+            max_size: MAX_MEMORY_BYTES,
         });
     }
 
