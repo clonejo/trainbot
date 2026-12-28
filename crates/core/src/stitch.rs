@@ -64,7 +64,7 @@ pub(crate) fn stitch(
     let img_w = w.unsigned_abs();
     let img_h = fh as u32;
 
-    const MAX_MEMORY_BYTES: u32 = 1024 * 1024 * 100;
+    const MAX_MEMORY_BYTES: u32 = 1024 * 1024 * 200;
     let size = img_w * img_h * 4;
     if size > MAX_MEMORY_BYTES {
         return Err(StitchError::TooLarge {
