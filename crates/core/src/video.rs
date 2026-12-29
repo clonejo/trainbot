@@ -204,7 +204,7 @@ fn simple_block_body(
 
 fn tempfile_in_ramdisk() -> Result<NamedUtf8TempFile, std::io::Error> {
     #[cfg(not(target_os = "linux"))]
-    let tempdir = Utf8PathBuf::from_path_buf(std::env::temp_dir());
+    let tempdir = Utf8PathBuf::from_path_buf(std::env::temp_dir()).expect("temp dir must be UTF-8");
     #[cfg(target_os = "linux")]
     let tempdir = Utf8PathBuf::from("/dev/shm");
 

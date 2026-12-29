@@ -142,15 +142,22 @@ fn open_source(args: &DetectArgs, fourcc: FourCC) -> anyhow::Result<Box<dyn Fram
                 .context("open PiCam3")?,
             )
         } else if is_cam_src(&args.input)? {
-            Box::new(
-                vid::CamSrc::open(vid::CamConfig {
-                    device: args.input.clone(),
-                    fourcc,
-                    width: args.camera_w,
-                    height: args.camera_h,
-                })
-                .context("open CamSrc")?,
-            )
+            #[cfg(target_os = "linux")]
+            {
+                Box::new(
+                    vid::CamSrc::open(vid::CamConfig {
+                        device: args.input.clone(),
+                        fourcc,
+                        width: args.camera_w,
+                        height: args.camera_h,
+                    })
+                    .context("open CamSrc")?,
+                )
+            }
+            #[cfg(not(target_os = "linux"))]
+            {
+                unreachable!("camera devices are only supported on Linux")
+            }
         } else {
             let path = Utf8PathBuf::from_str(&args.input).expect("--input path must be UTF-8");
             Box::new(vid::FileSrc::open(path.as_path()).context("open FileSrc")?)
