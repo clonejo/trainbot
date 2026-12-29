@@ -215,7 +215,6 @@ pub struct DetectArgs {
     )]
     pub prometheus_listen: String,
 
-    // Rust-only
     #[arg(
         long,
         default_value = "ransac",
