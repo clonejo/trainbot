@@ -39,6 +39,7 @@ pub fn run(argv: Vec<String>) {
         std::process::exit(2);
     }
     if args.rect_w > RECT_SIZE_MAX_WARN || args.rect_h > RECT_SIZE_MAX_WARN {
+        // TODO: only warn if src is a camera src, not on videos
         warn!(
             "rect is very wide (over {} px). Live processing may not keep up.",
             RECT_SIZE_MAX_WARN

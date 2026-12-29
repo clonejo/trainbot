@@ -59,6 +59,8 @@ impl FrameSource for FileSrc {
     fn next_frame(&mut self) -> Result<Option<Frame>> {
         let n = read_exact_or_eof(&mut self.reader, &mut self.buf).map_err(Error::Io)?;
         if n == 0 {
+            // FIXME: people are hitting this with pre-recorded videos, possibly only at the end of
+            // the file, maybe caused by additional audio stream in the file
             assert_eq!(self.frame_pts.len(), self.frames_processed);
             return Ok(None); // clean EOF
         }

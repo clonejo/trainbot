@@ -6,6 +6,7 @@ use trainbot_core::{FitMethod, VideoEncoder};
 #[command(name = "trainbot", about = "Automatic train sighting detector")]
 pub struct DetectArgs {
     // LogConfig
+    // TODO: default to pretty on terminal, and json on journal/pipe? or json only on --log-format=json?
     #[arg(long, env = "LOG_PRETTY", default_value_t = false, help = "log pretty")]
     pub log_pretty: bool,
     #[arg(
@@ -149,6 +150,7 @@ pub struct DetectArgs {
         value_name = "K",
         help = "Pixels per meter"
     )]
+    // FIXME: no error for floating point <1, eg. 0.9
     pub px_per_m: f64,
     #[arg(
         long,

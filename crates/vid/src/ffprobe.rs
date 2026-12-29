@@ -4,6 +4,7 @@ use camino::Utf8Path;
 use chrono::{DateTime, Utc};
 use serde::Deserialize;
 use serde_this_or_that::as_f64;
+use tracing::info;
 
 use crate::{Error, Result};
 
@@ -42,6 +43,7 @@ pub struct VideoInfo {
 }
 
 pub fn probe(path: &Utf8Path) -> Result<VideoInfo> {
+    info!("running ffprobe to gather frame times");
     #[rustfmt::skip]
     let out = duct::cmd!(
         "ffprobe",
