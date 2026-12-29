@@ -2,6 +2,8 @@ use crate::{Error, Frame, FrameSource, Result, ffprobe};
 use camino::Utf8Path;
 use duct::ReaderHandle;
 use image::RgbaImage;
+
+use std::fmt::Debug;
 use std::io::Read;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -103,6 +105,22 @@ fn read_exact_or_eof(r: &mut impl Read, buf: &mut [u8]) -> std::io::Result<usize
         }
     }
     Ok(total)
+}
+
+impl Debug for FileSrc {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("FileSrc")
+            .field("reader", &self.reader)
+            .field("width", &self.width)
+            .field("height", &self.height)
+            .field("fps", &self.fps)
+            .field("start_ts", &self.start_ts)
+            .field("start_time_wall", &self.start_time_wall)
+            .field("frame_pts", &self.frame_pts.len())
+            .field("frames_processed", &self.frames_processed)
+            .field("buf", &self.buf.len())
+            .finish()
+    }
 }
 
 #[cfg(test)]

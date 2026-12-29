@@ -94,7 +94,17 @@ pub fn run(argv: Vec<String>) {
             Ok(Some(mut frame)) => {
                 failed_frames = 0;
                 if let Some((x, y, w, h)) = crop {
-                    frame.image = image::imageops::crop_imm(&frame.image, x, y, w, h).to_image()
+                    frame.image = image::imageops::crop_imm(&frame.image, x, y, w, h).to_image();
+                    assert_ne!(
+                        frame.image.width(),
+                        0,
+                        "image width is 0 after cropping, is X outside video?"
+                    );
+                    assert_ne!(
+                        frame.image.height(),
+                        0,
+                        "image height is 0 after cropping, is Y outside video?"
+                    );
                 };
                 if let Ok(Some(train)) = stitcher.frame(frame).inspect_err(|err| {
                     warn!(%err, "Failed to fit and stitch");
